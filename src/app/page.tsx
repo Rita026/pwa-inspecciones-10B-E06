@@ -3,6 +3,7 @@ import SyncDemoPanel from "../components/sync-demo-panel";
 import NotificationsDemoPanel from "../components/notifications-demo-panel";
 import DeviceCapabilitiesPanel from "../components/device-capabilities-panel";
 import InspectionForm from "../components/inspection-form";
+import { RELEASE } from "../lib/release/info";
 
 type HomePageProps = {
   searchParams?: { estado?: string };
@@ -84,6 +85,10 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
       <footer className="footer">
         <p>Aplicaciones Web Progresivas · Universidad Tecnológica de Tehuacán</p>
+        <p className="muted">
+          Versión {RELEASE.version}
+          {RELEASE.channel === "release-candidate" ? " · release candidata" : ""}
+        </p>
       </footer>
     </main>
   );
