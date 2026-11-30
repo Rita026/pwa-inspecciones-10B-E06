@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "product": "pwa-inspecciones-laboratorio",
+  "version": "1.0.0-rc.1",
+  "channel": "release-candidate",
+  "branch": "week13/enrique-release-candidata",
+  "baseCommit": "c35f878a84bd4c1bc327b4401b85c3f4be26cc67",
+  "releaseCommitNote": "El SHA del commit evaluado se obtiene después del último commit de la rama y se entrega en Classroom; no se escribe dentro de un commit (ACLARACION.md).",
+  "data": "Solo datos sintéticos (src/lib/data/inspections.ts y capturas de prueba). Sin PII ni credenciales.",
+  "runtime": {
+    "node": ">=20.19 (CI con Node 20; probado en local con Node v24.21.0)",
+    "npm": ">=10",
+    "framework": "next 14.2.35",
+    "lockfile": "package-lock.json"
+  },
+  "serviceWorker": {
+    "file": "public/sw.js",
+    "cacheName": "inspecciones-cache-v1",
+    "appShell": ["/", "/manifest.webmanifest", "/offline.html"],
+    "updatePolicy": "Al activarse, borra las cachés inspecciones-cache-* distintas de la actual y toma control con clients.claim()."
+  },
+  "healthCheck": {
+    "path": "/api/health",
+    "expect": {
+      "httpStatus": 200,
+      "status": "ok",
+      "version": "1.0.0-rc.1",
+      "channel": "release-candidate",
+      "serviceWorkerCache": "inspecciones-cache-v1",
+      "cacheControl": "no-store"
+    }
+  },
+  "integratedMilestones": [
+    {
+      "week": 1,
+      "name": "Starter, requisitos y decisión",
+      "status": "integrado",
+      "artifacts": ["docs/requirements.md", "docs/decision-record.md"],
+      "tests": ["tests/starter.spec.mjs"]
+    },
+    {
+      "week": 2,
+      "name": "Shell instalable y manifest",
+      "status": "integrado",
+      "artifacts": ["public/manifest.webmanifest", "src/components/app-shell.tsx"],
+      "tests": ["tests/manifest.spec.ts", "tests/app-shell.test.tsx"]
+    },
+    {
+      "week": 3,
+      "name": "Service Worker, caché y offline",
+      "status": "integrado",
+      "artifacts": ["public/sw.js", "public/offline.html", "src/lib/pwa/register-service-worker.ts", "docs/cache-strategy.md"],
+      "tests": ["tests/service-worker.spec.ts", "tests/offline.spec.ts"]
+    },
+    {
+      "week": 4,
+      "name": "Renderizado CSR y SSR",
+      "status": "integrado",
+      "artifacts": ["docs/rendering-decision.md", "src/app/inspecciones/page.tsx", "src/app/inspecciones/[id]/page.tsx", "src/app/api/inspecciones/[id]/route.ts"],
+      "tests": ["tests/rendering.spec.ts", "tests/inspection-api.test.ts", "tests/inspections.test.ts"]
+    },
+    {
+      "week": 5,
+      "name": "Persistencia local y sincronización idempotente",
+      "status": "integrado",
+      "artifacts": ["src/lib/storage/schema.ts", "src/lib/sync/queue.ts", "src/lib/sync/conflict-policy.ts", "src/components/sync-demo-panel.tsx", "docs/sync-policy.md"],
+      "tests": ["tests/sync.spec.ts", "tests/sync-demo-panel.test.tsx"]
+    },
+    {
+      "week": 6,
+      "name": "Capacidades del dispositivo y notificaciones",
+      "status": "integrado",
+      "artifacts": ["src/lib/device/camera.ts", "src/lib/device/geolocation.ts", "src/lib/notifications/client.ts", "src/components/notifications-demo-panel.tsx", "src/components/device-capabilities-panel.tsx", "docs/capabilities.md"],
+      "tests": ["tests/capabilities.spec.ts", "tests/notifications-ssr.test.ts", "tests/notifications-demo-panel.test.tsx"]
+    },
+    {
+      "week": 8,
+      "name": "Formulario y pirámide de pruebas del flujo crítico",
+      "status": "integrado",
+      "artifacts": ["src/components/inspection-form.tsx", "src/lib/inspections/validation.ts", "playwright.config.ts", "docs/test-strategy.md"],
+      "tests": ["tests/inspection-validation.test.ts", "tests/unit/queue.spec.ts", "tests/integration/sync-flow.test.ts", "tests/integration/sync-idempotency.test.ts", "tests/e2e/inspection-flow.spec.ts"]
+    },
+    {
+      "week": 9,
+      "name": "Seguridad, privacidad y modelo de amenazas",
+      "status": "integrado",
+      "artifacts": ["src/lib/security/headers.ts", "src/middleware.ts", "src/lib/security/privacy.ts", "docs/threat-model.md", "docs/privacy-data-inventory.md", "public/robots.txt"],
+      "tests": ["tests/security.spec.ts", "tests/e2e/security-headers.spec.ts"]
+    },
+    {
+      "week": 10,
+      "name": "Operación y recuperación",
+      "status": "parcial",
+      "artifacts": ["docs/runbook.md"],
+      "tests": [],
+      "gaps": ["Dockerfile", "docs/release-process.md", "tests/smoke.spec.ts"],
+      "gapsNote": "El contrato de la semana 10 pide estos tres archivos y no están en develop. Esta candidata usa /api/health y tests/e2e/release-candidate.spec.ts como smoke, y documenta el rollback por SHA en docs/runbook.md."
+    },
+    {
+      "week": 13,
+      "name": "Release candidata integrada",
+      "status": "integrado",
+      "artifacts": ["src/lib/release/info.ts", "src/app/api/health/route.ts", "docs/release-manifest.json", "docs/acceptance.md", "docs/incident-drill.md", "docs/runbook.md"],
+      "tests": ["tests/release-manifest.test.ts", "tests/e2e/release-candidate.spec.ts"]
+    }
+  ],
+  "criticalPath": {
+    "description": "Health check con la versión de la candidata, Service Worker en control con el app shell en caché, captura sin conexión en IndexedDB, conservación tras recargar y sincronización una sola vez.",
+    "e2e": "tests/e2e/release-candidate.spec.ts"
+  },
+  "incidentDrills": [
+    {
+      "id": "SIM-01",
+      "name": "Servidor no disponible durante la captura",
+      "e2e": "tests/e2e/release-candidate.spec.ts",
+      "document": "docs/incident-drill.md"
+    },
+    {
+      "id": "SIM-02",
+      "name": "Caché de una versión anterior defectuosa en el navegador",
+      "e2e": "tests/e2e/release-candidate.spec.ts",
+      "document": "docs/incident-drill.md"
+    }
+  ],
+  "verification": [
+    { "id": "install", "command": "npm ci" },
+    { "id": "verify", "command": "make verify", "equivalent": "npm run verify", "report": "reports/verification.json" },
+    { "id": "e2e", "command": "npm run test:e2e:build" },
+    { "id": "public-check", "command": "bash public-tests/check.sh" },
+    { "id": "ci", "command": "GitHub Actions: Academic Evaluation y Academic Evaluation Feedback (semana 13)" }
+  ],
+  "acceptance": "docs/acceptance.md",
+  "runbook": "docs/runbook.md",
+  "rollback": {
+    "target": "c35f878a84bd4c1bc327b4401b85c3f4be26cc67",
+    "procedure": "docs/runbook.md, sección 10"
+  },
+  "knownLimitations": [
+    "La sincronización usa un receptor simulado en el navegador; no hay servidor de datos real.",
+    "El Service Worker solo guarda las navegaciones del app shell; los chunks de /_next/static no se precargan.",
+    "Las E2E solo cubren Chromium de escritorio.",
+    "La API de demostración no tiene autenticación.",
+    "Faltan los artefactos de contenedor y de proceso de release de la semana 10."
+  ]
+}
