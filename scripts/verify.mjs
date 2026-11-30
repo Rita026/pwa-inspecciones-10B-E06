@@ -20,6 +20,16 @@ required.push(
   "tests/security.spec.ts",
   "tests/e2e/security-headers.spec.ts"
 );
+required.push(
+  "src/lib/release/info.ts",
+  "src/app/api/health/route.ts",
+  "docs/release-manifest.json",
+  "docs/acceptance.md",
+  "docs/incident-drill.md",
+  "docs/runbook.md",
+  "tests/release-manifest.test.ts",
+  "tests/e2e/release-candidate.spec.ts"
+);
 const missing = required.filter(file => !existsSync(resolve(root, file)));
 const structureOnly = process.argv.includes("--structure");
 if (structureOnly) {

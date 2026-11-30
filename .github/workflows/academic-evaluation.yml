@@ -1,6 +1,7 @@
-# Retroalimentación formativa de las semanas 8 y 9: no sustituye la revisión del docente.
+# Retroalimentación formativa de las semanas 8, 9 y 13: no sustituye la revisión del docente.
 # Reproduce desde cero instalación, calidad, pruebas unitarias/integración,
-# seguridad (cabeceras y credenciales), build y E2E.
+# seguridad (cabeceras y credenciales), build y E2E, incluida la release
+# candidata (critical path y simulacros de incidente de la semana 13).
 name: Academic Evaluation
 
 on:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   evaluate:
-    name: Evaluación académica (semanas 8 y 9)
+    name: Evaluación académica (semanas 8, 9 y 13)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -60,6 +61,14 @@ jobs:
             src/middleware.ts \
             tests/security.spec.ts \
             tests/e2e/security-headers.spec.ts \
+            src/lib/release/info.ts \
+            src/app/api/health/route.ts \
+            docs/release-manifest.json \
+            docs/acceptance.md \
+            docs/incident-drill.md \
+            docs/runbook.md \
+            tests/release-manifest.test.ts \
+            tests/e2e/release-candidate.spec.ts \
             evidence/individual.md; do
             test -s "$file" || { echo "Falta o está vacío: $file"; exit 1; }
           done
@@ -97,7 +106,7 @@ jobs:
           set -euo pipefail
           npx playwright install --with-deps chromium
 
-      - name: AC-06 - E2E con Playwright (flujo completo, permiso negado y cabeceras de seguridad)
+      - name: AC-06 - E2E con Playwright (flujo completo, cabeceras de seguridad y release candidata)
         shell: bash
         run: |
           set -euo pipefail

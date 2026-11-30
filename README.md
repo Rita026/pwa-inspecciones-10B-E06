@@ -3,8 +3,9 @@
 Este es un proyecto acumulativo de la PWA de inspecciones de laboratorio.
 `START_HERE.md` y `ACTIVIDAD-01.md` conservan las instrucciones de arranque de
 la Semana 1. Las secciones de cada semana registran lo implementado después;
-la entrega vigente es la Semana 8; su resumen de setup, ejecución, verificación
-y evidencia está en «Semana 8 — Entrega» al final de este archivo.
+la entrega vigente es la Semana 13 (release candidata `1.0.0-rc.1`); su resumen
+de setup, ejecución, verificación y evidencia está en «Semana 13 — Release
+candidata integrada» al final de este archivo.
 
 ## Entorno
 
@@ -649,3 +650,124 @@ Se alinea con el inventario de privacidad, las cabeceras CSP y las pruebas en `t
 El procedimiento ante una versión defectuosa (rollback de artefacto y Service Worker)
 está en [`docs/runbook.md`](docs/runbook.md). El proceso de release y versionado se
 documenta en `docs/release-process.md`.
+
+---
+# Semana 13 — Release candidata integrada (Enrique)
+
+Integra lo construido en las semanas 1 a 10 en la release candidata
+`1.0.0-rc.1`, ejecuta el critical path contra el build de producción, simula
+dos incidentes y documenta la aceptación. Solo se usan datos sintéticos. La rama
+es `week13/enrique-release-candidata`, sobre `develop` en `c35f878`.
+
+## Entregables
+
+| Entregable | Qué contiene |
+|---|---|
+| [`docs/release-manifest.json`](docs/release-manifest.json) | Lo que promete la candidata: versión, caché del Service Worker y app shell, health check esperado, semanas integradas (la 10 como parcial, con sus brechas), simulacros, comandos de verificación, destino de rollback y límites. |
+| [`docs/acceptance.md`](docs/acceptance.md) | Decisión (aceptada como candidata, con 4 condiciones para pasar a estable), criterios AC-01 a AC-04 y requisitos RF/RNF contra su evidencia. |
+| [`docs/incident-drill.md`](docs/incident-drill.md) | SIM-01 (servidor no disponible) y SIM-02 (caché de una versión defectuosa): hipótesis, inyección, detección, recuperación, resultados y hallazgos. |
+| [`docs/runbook.md`](docs/runbook.md) | Sección 10 nueva: identificar la versión, smoke, respuesta a los dos incidentes y rollback a `c35f878`. |
+| [`tests/e2e/release-candidate.spec.ts`](tests/e2e/release-candidate.spec.ts) | Critical path, SIM-01 y SIM-02 con Playwright. |
+| [`tests/release-manifest.test.ts`](tests/release-manifest.test.ts) | Jest: el manifiesto coincide con `package.json`, `public/sw.js` y `/api/health`; los archivos que declara existen y sus brechas siguen sin existir. |
+| [`src/lib/release/info.ts`](src/lib/release/info.ts), [`src/app/api/health/route.ts`](src/app/api/health/route.ts) y pie de página | Versión identificable: `GET /api/health` y «Versión 1.0.0-rc.1 · release candidata». |
+| `.github/workflows/week-13-w13-integrated-release.yml` | Workflow de retroalimentación del kit de la semana 13, sin cambios. |
+| `academic-evaluation.yml`, `scripts/verify.mjs`, `public-tests/check.sh` | Incluyen los artefactos de la semana 13; `check.sh` es el del kit. |
+| [`evidence/individual.md`](evidence/individual.md) | Apartado «Semana 13». |
+
+## Decisiones
+
+**El manifiesto es un contrato que una prueba verifica.** Un manifiesto escrito
+a mano envejece en cuanto alguien cambia la versión o la caché. Generarlo en el
+build sería más exacto, pero no puede registrar juicio: qué semana quedó
+parcial, qué falta y qué límites se aceptan. Se eligió un manifiesto escrito a
+mano más `tests/release-manifest.test.ts`, que lo cruza con las fuentes reales:
+la versión de `package.json`, `CACHE_NAME` y `APP_SHELL` de `public/sw.js`, la
+respuesta de `/api/health`, la existencia de cada archivo declarado y la
+**ausencia** de las brechas declaradas (si alguien agrega el `Dockerfile`, la
+prueba pide actualizar el manifiesto). Costo: el nombre de la caché vive en
+`public/sw.js` y en `src/lib/release/info.ts`, porque un archivo estático de
+`public/` no puede importar módulos; la prueba falla si dejan de coincidir.
+
+**Health check mínimo.** `/api/health` no consulta datos ni recibe parámetros:
+responde `status`, `version`, `channel` y `serviceWorkerCache` con
+`Cache-Control: no-store`. El Service Worker solo atiende navegaciones, así que
+nunca lo sirve de caché y refleja el proceso que responde. Pasa por el
+middleware y lleva la misma CSP que el resto.
+
+**Versión semver de pre-release.** `1.0.0-rc.1` en `package.json` y lockfile;
+`channelFor` distingue candidata (`-rc.N`), estable y desarrollo.
+
+**Simulacros automatizados en lugar de manuales.** Los dos incidentes son
+pruebas E2E que corren en cada push, así que la evidencia se puede repetir y no
+depende de capturas de pantalla.
+
+## Setup
+
+```bash
+npm ci
+npx playwright install chromium   # solo la primera vez, para las E2E
+```
+
+## Ejecución
+
+```bash
+npm run build && npm run start          # producción en http://localhost:3000
+curl -s http://localhost:3000/api/health # en PowerShell: curl.exe -s …
+```
+
+## Verificación
+
+```bash
+make verify                 # en Windows sin Make: npm.cmd run verify
+npm run test:e2e:build      # build de producción + todas las E2E
+npx playwright test tests/e2e/release-candidate.spec.ts   # solo la candidata
+bash public-tests/check.sh
+```
+
+`make verify` revisa la estructura (incluye los archivos de esta semana),
+ejecuta el starter, toda la suite Jest, lint, tipos y build, y genera
+`reports/verification.json`. En GitHub Actions, `Academic Evaluation` repite
+todo desde una instalación limpia y corre las E2E; `Academic Evaluation
+Feedback` es el workflow del kit de la semana 13.
+
+### Resultados observados
+
+Windows, Node.js v24.21.0, rama `week13/enrique-release-candidata`:
+
+| Comprobación | Resultado |
+|---|---|
+| `npm ci` | Instalación limpia sin errores |
+| `npm.cmd run verify` | `pass`: estructura, starter, Jest (18 suites y 123 pruebas), lint, tipos y build |
+| `CI=true npx playwright test` | 17 de 17: las 14 anteriores y las 3 de la candidata |
+| Defecto: el `activate` del Service Worker no borra cachés viejas | Falla SIM-02 |
+| Defecto: `CACHE_NAME` cambia a `v2` sin actualizar el manifiesto | Falla 1 de 13 pruebas del manifiesto |
+| Defecto: `/api/health` responde `1.0.0-rc.0` | Falla 1 de 13 pruebas del manifiesto |
+| `bash public-tests/check.sh` | `PUBLIC_OK`; ver nota |
+| GitHub Actions | Ejecuciones de la rama en [Actions](https://github.com/Rita026/pwa-inspecciones-10B-E06/actions?query=branch%3Aweek13%2Fenrique-release-candidata) |
+
+Cada defecto se introdujo de forma temporal y se restauró antes de continuar.
+
+**Nota sobre `public-tests/check.sh`.** Sus líneas 3 y 4 (artefactos y README)
+pasan. La línea 5 busca palabras con `rg`; en este equipo `rg` no está en el
+`PATH` de Bash, y como la línea niega el resultado, el error «command not found»
+la hace pasar sin revisar nada. Ejecutada con ripgrep, la búsqueda encuentra 21
+coincidencias en 7 archivos que ya estaban en `develop` (`package-lock.json`,
+`ACTIVIDAD-01.md`, `docs/threat-model.md`, entre otros), como se documentó en la
+semana 9. Ningún archivo de esta semana agrega coincidencias. La revisión real
+de credenciales la hace `tests/security.spec.ts`.
+
+## Evidencia
+
+Apartado «Semana 13» de [`evidence/individual.md`](evidence/individual.md):
+commits, decisión técnica, pruebas ejecutadas, limitación y uso declarado de IA.
+El SHA evaluado se entrega en Classroom.
+
+## Límites
+
+- La sincronización usa un receptor simulado en el navegador.
+- El Service Worker no precarga los chunks de `/_next/static`; una recarga sin
+  red funciona porque Chromium los tiene en su caché HTTP (hallazgo H-01).
+- SIM-01 simula la caída desde el cliente; no detiene el proceso Node.
+- Faltan `Dockerfile`, `docs/release-process.md` y `tests/smoke.spec.ts` de la
+  semana 10; declarados como brechas en el manifiesto.
+- Las E2E solo cubren Chromium de escritorio; RNF-02 (rendimiento) no se midió.

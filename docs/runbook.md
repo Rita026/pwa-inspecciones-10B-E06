@@ -29,6 +29,10 @@ Antes de cualquier rollback, anotar:
 La versión debe poder leerse en el proceso de release (`docs/release-process.md`)
 y, si el equipo la expone, en UI o variable de build.
 
+Desde la release candidata `1.0.0-rc.1` la app la expone en dos lugares:
+`GET /api/health` (campos `version`, `channel` y `serviceWorkerCache`) y el pie
+de página («Versión 1.0.0-rc.1 · release candidata»). Ver sección 10.
+
 ## 4. Rollback de artefacto (contenedor / tag)
 
 Si la app se sirve con la imagen del `Dockerfile`:
@@ -104,3 +108,83 @@ Las inspecciones pendientes viven en el origen del navegador (`inspecciones-db`)
 - Cómo se construye y etiqueta una release: `docs/release-process.md`
 - Modelo de amenazas / límites de seguridad: `docs/threat-model.md`
 - Sync offline: `docs/sync-policy.md`
+- Release candidata, aceptación y simulacros: `docs/release-manifest.json`,
+  `docs/acceptance.md` y `docs/incident-drill.md`
+
+## 10. Release candidata 1.0.0-rc.1 (semana 13)
+
+Base: `c35f878` (`develop` antes de la candidata). Todo lo que la candidata
+promete está en `docs/release-manifest.json`; `tests/release-manifest.test.ts`
+falla si el manifiesto deja de coincidir con `package.json`, `public/sw.js` o
+`/api/health`.
+
+### 10.1 Identificar la versión que está respondiendo
+
+```bash
+curl -s http://localhost:3000/api/health
+# {"status":"ok","name":"pwa-inspecciones-laboratorio","version":"1.0.0-rc.1",
+#  "channel":"release-candidate","serviceWorkerCache":"inspecciones-cache-v1","checkedAt":"…"}
+```
+
+En PowerShell: `curl.exe -s http://localhost:3000/api/health`. La respuesta
+lleva `Cache-Control: no-store` y el Service Worker no la intercepta (solo
+atiende navegaciones), así que siempre refleja el proceso actual.
+
+### 10.2 Smoke de la candidata
+
+Mientras no exista `tests/smoke.spec.ts` (pendiente de la semana 10):
+
+1. `npm ci && npm run build && npm run start`
+2. `/api/health` responde 200 con `version` igual a la del manifiesto.
+3. `npx playwright test tests/e2e/release-candidate.spec.ts` en verde
+   (critical path, SIM-01 y SIM-02).
+
+### 10.3 Incidente: servidor no disponible (SIM-01)
+
+**Síntomas:** `/api/health` no responde o devuelve 5xx; la app sigue abriendo
+porque el Service Worker entrega el app shell guardado.
+
+1. Confirmar con `curl` desde una terminal que el health check falla (descarta
+   que sea solo la red de un técnico).
+2. Avisar que se puede seguir capturando: las inspecciones quedan en IndexedDB
+   como pendientes. **No** pedir borrar datos del sitio (5.3).
+3. Reiniciar el proceso con el mismo build (`npm run start`). Si la candidata no
+   arranca, hacer rollback (10.5).
+4. Verificar `/api/health` en 200 y con la versión esperada.
+5. Pedir a los técnicos sincronizar y comprobar «0 inspecciones pendientes». Un
+   reintento no duplica registros: el receptor usa `localId` como clave
+   (`docs/sync-policy.md`).
+
+### 10.4 Incidente: caché de una versión anterior (SIM-02)
+
+**Síntomas:** la UI muestra contenido viejo; en DevTools → Application → Cache
+Storage hay más de una caché `inspecciones-cache-*`.
+
+1. Abrir la app con red: al activarse, el Service Worker de la candidata borra
+   las cachés `inspecciones-cache-*` distintas de `inspecciones-cache-v1`.
+2. Si un Service Worker viejo sigue en espera, aplicar 5.1; si sigue sirviendo
+   contenido defectuoso, 5.2.
+3. Verificar que en Cache Storage solo queda `inspecciones-cache-v1`.
+
+Al publicar una release que cambie el app shell hay que subir el nombre de la
+caché en tres lugares a la vez: `CACHE_NAME` de `public/sw.js`,
+`SERVICE_WORKER_CACHE` de `src/lib/release/info.ts` y el manifiesto. La prueba
+del manifiesto falla si no coinciden.
+
+### 10.5 Rollback de la candidata
+
+Destino conocido bueno: `c35f878a84bd4c1bc327b4401b85c3f4be26cc67`.
+
+```bash
+git fetch origin
+git checkout c35f878a84bd4c1bc327b4401b85c3f4be26cc67
+npm ci && npm run build && npm run start
+```
+
+- La candidata no cambia el esquema de IndexedDB (`src/lib/storage/schema.ts`)
+  ni el nombre de la caché, así que las capturas pendientes siguen siendo
+  compatibles después del rollback y no hace falta limpiar Cache Storage.
+- La base **no** tiene `/api/health` (nace en la candidata): ahí responde 404.
+  Para verificar la base usar `curl -I http://localhost:3000/` (200) y
+  `npx playwright test tests/e2e/inspection-flow.spec.ts`.
+- Anotar SHA malo, SHA restaurado, hora y síntoma (checklist de la sección 7).

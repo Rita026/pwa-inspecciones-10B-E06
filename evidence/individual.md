@@ -946,3 +946,31 @@ Enlace al documento: https://github.com/Rita026/pwa-inspecciones-10B-E06/blob/fe
 
 
 > No necesitan inventar un error ni escribir pruebas nuevas. «Ejecuté npm test» es insuficiente como explicación: indiquen qué observa la prueba y qué comportamiento queda fuera.
+
+
+------------------------------------------------------------------------------------------------------
+# Semana 13 — Evidencia individual
+
+## Integrante: Enrique Julian Gracia López
+
+- Commit SHA evaluado:
+  El último commit de la rama `week13/enrique-release-candidata`, que es el que agrega este apartado. Su SHA se entrega en Classroom porque, según `ACLARACION.md`, no se escribe dentro de un commit. Mis commits de la semana, sobre `develop` en `c35f878`: [`181761d`](https://github.com/Rita026/pwa-inspecciones-10B-E06/commit/181761d3485212318c20d2b41da880ab15d02767) (versión `1.0.0-rc.1` y `/api/health`), [`b40a9e5`](https://github.com/Rita026/pwa-inspecciones-10B-E06/commit/b40a9e5eeab5af3f3622f1bf7a7f385ddbfd532c) (manifiesto, aceptación, simulacro y runbook), [`b594caa`](https://github.com/Rita026/pwa-inspecciones-10B-E06/commit/b594caab1eb5b2e4b02a74d676ca5e4c2e952e53) (pruebas Jest y E2E), [`85d42d9`](https://github.com/Rita026/pwa-inspecciones-10B-E06/commit/85d42d985f0340e4f613c7fbfc617f4c57a8a6c0) (CI) y [`8934fb5`](https://github.com/Rita026/pwa-inspecciones-10B-E06/commit/8934fb5eb609afb6bb6246c4aeabc6c7476202b2) (README).
+
+- Decisión técnica que puedo explicar:
+  Hice del manifiesto de release un contrato que una prueba verifica, en lugar de un documento suelto o uno generado en el build. `docs/release-manifest.json` declara versión, caché del Service Worker, health check, semanas integradas y brechas; `tests/release-manifest.test.ts` lo cruza con `package.json`, con `CACHE_NAME` y `APP_SHELL` de `public/sw.js`, con la respuesta de `/api/health` y con la existencia de cada archivo, y comprueba que las brechas de la semana 10 sigan sin existir, para que el manifiesto no quede desactualizado cuando alguien las agregue. Generarlo en el build sería más exacto para la versión, pero no registraría qué semana quedó parcial ni qué límites se aceptan. El costo es que el nombre de la caché vive en dos lugares, porque `public/sw.js` no puede importar módulos; la prueba falla si se separan. Para el incidente elegí simulacros automatizados en Playwright (SIM-01 y SIM-02) en lugar de una demostración manual, para que la evidencia se repita en cada push.
+
+- Prueba que ejecuté y resultado:
+  `npm ci` limpio y después `npm.cmd run verify`: `pass` (18 suites y 123 pruebas de Jest, lint, tipos y build). `CI=true npx playwright test` contra `next start`: 17 de 17. El critical path observa que `/api/health` responde la versión y la caché del manifiesto con `no-store` y CSP, que el pie muestra la misma versión, que el Service Worker toma control con exactamente el app shell en caché, que una captura sin red queda `pending` en IndexedDB y que, tras recargar con red, se sincroniza una vez con el mismo `localId` (`retryCount: 1`). SIM-01: con la red cortada el health check queda «sin respuesta», la captura se guarda, la recarga la atiende el Service Worker y al volver la red queda un solo registro sincronizado. SIM-02: una caché `inspecciones-cache-v0` sembrada con un `/` defectuoso desaparece al activarse el Service Worker y sin red se ve la app correcta.
+  Defectos controlados, restaurados después: si `activate` no borra cachés viejas falla SIM-02; si `CACHE_NAME` cambia a `v2` sin actualizar el manifiesto, o `/api/health` responde `1.0.0-rc.0`, falla 1 de 13 pruebas del manifiesto.
+  Queda fuera: detener el proceso Node real, una caída a mitad de la sincronización, Firefox, Safari y móviles.
+
+- Limitación o fallo diagnosticado:
+  Una sonda temporal mostró que, tras recargar sin red, la app se hidrata con 0 peticiones fallidas, pero no gracias al Service Worker: `public/sw.js` solo guarda `/`, el manifest y `offline.html`, y los chunks de `/_next/static` vienen de la caché HTTP de Chromium. Si esa caché se expulsa, la recarga sin red quedaría sin interactividad (hallazgo H-01 de `docs/incident-drill.md`, condición C-02 de `docs/acceptance.md`).
+  También diagnostiqué que la línea 5 de `public-tests/check.sh` pasa sin revisar nada en mi equipo: `rg` no está en el `PATH` de Bash y la negación convierte «command not found» en éxito. Ejecutada con ripgrep encuentra 21 coincidencias en 7 archivos que ya estaban en `develop`, ninguna en los de esta semana.
+  Faltan los artefactos de la semana 10 (`Dockerfile`, `docs/release-process.md` y `tests/smoke.spec.ts`); los declaré como brechas en el manifiesto.
+
+- Cambio que podría defender o modificar en vivo:
+  Subir la caché a `inspecciones-cache-v2` en los tres lugares (`public/sw.js`, `src/lib/release/info.ts` y el manifiesto) y mostrar que todo sigue en verde; después cambiarla solo en `public/sw.js` y mostrar qué prueba falla y por qué. También puedo quitar el `caches.delete` del `activate` y mostrar cómo falla SIM-02.
+
+- Uso declarado de IA (herramienta, propósito, validación):
+  Usé Claude Code (Anthropic) como asistente de programación: implementó el incremento (versión, `/api/health`, manifiesto, pruebas Jest y E2E y cambios de CI), redactó la documentación y el borrador de esta evidencia, y ejecutó en mi equipo las pruebas y los defectos controlados descritos arriba. La validación ejecutable es la de este apartado: instalación limpia, `verify`, 17 E2E y los tres defectos controlados. Antes de la defensa técnica reviso el código y repito los defectos para poder explicarlos y modificarlos en vivo.
